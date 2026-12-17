@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wrong Number Heist — Dispatch Console</title>
+  <style>
+    :root {
+      --bg: #111111;
+      --surface: #181818;
+      --surface-2: #202020;
+      --border: #2c2c2c;
+      --text: #eceae4;
+      --muted: #8c8982;
+      --amber: #d9822b;
+      --green: #2d9d62;
+      --red: #d64545;
+      --blue: #4a8fd9;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      padding: 14px;
+      overflow-x: hidden;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; padding: 12px 14px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 6px; margin-bottom: 12px;
+    }
+    .brand h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.4px; }
+    .brand p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .status-strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tag {
+      padding: 4px 9px; border-radius: 4px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+      letter-spacing: 0.3px; white-space: nowrap;
+    }
+    .tag.live { border-color: var(--green); color: var(--green); }
+    .tag.warn { border-color: var(--amber); color: var(--amber); }
+    .tag.hi { border-color: var(--blue); color: var(--blue); }
+
+    .stealth-bar {
+      display: none; padding: 10px 14px; margin-bottom: 12px; border-radius: 6px;
+      background: #2b1414; border: 1px solid var(--red); color: #f6b8b8;
+      font-weight: 600; font-size: 13px; text-align: center;
+    }
+    .stealth-bar.active { display: block; }
+
+    /* Responsive 3-column grid with min-width: 0 to prevent horizontal clipping */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(225px, 265px) minmax(0, 1fr) minmax(215px, 245px);
+      gap: 12px;
+      align-items: start;
+      margin-bottom: 12px;
+    }
+    .workspace > div { min-width: 0; }
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 6px; padding: 12px; margin-bottom: 12px; min-width: 0;
+    }
+    .panel:last-child { margin-bottom: 0; }
+    .panel-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .panel-head h2 {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--muted);
+    }
+
+    .acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+    .act-step {
+      padding: 6px 4px; text-align: center; border-radius: 4px; font-size: 11px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+    }
+    .act-step.current { border-color: var(--amber); color: var(--text); font-weight: 600; }
+    .act-step.done { border-color: var(--green); color: var(--green); }
+
+    .meter { margin-bottom: 10px; }
+    .meter-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    .track { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+    .fill { height: 100%; width: 0%; transition: width 0.25s ease; }
+    .fill.panic { background: var(--amber); }
+    .fill.alert { background: var(--red); }
+    .fill.bond { background: var(--green); }
+
+    .kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .kv { background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 7px 8px; min-width: 0; }
+    .kv .k { font-size: 10px; text-transform: uppercase; color: var(--muted); }
+    .kv .v { font-size: 12px; font-weight: 600; margin-top: 2px; word-break: break-word; }
+
+    .sticky {
+      display: none; margin-top: 10px; padding: 9px; border-radius: 4px;
+      background: #231d12; border: 1px solid #59441f; color: #e8cfa0; font-size: 12px;
+    }
+    .sticky.show { display: block; }
+
+    .endings { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .end-item {
+      padding: 6px; border-radius: 4px; font-size: 11px; text-align: center;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+    }
+    .end-item.unlocked { border-color: var(--green); color: var(--green); font-weight: 600; }
+
+    .transcript {
+      height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px;
+    }
+    .line {
+      padding: 9px 11px; border-radius: 5px; max-width: 90%; font-size: 13px;
+      border: 1px solid var(--border); word-break: break-word;
+    }
+    .line.rico { align-self: flex-start; background: var(--surface-2); }
+    .line.caller { align-self: flex-end; background: #1c242e; border-color: #2f3f52; }
+    .line .meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+
+    .telemetry {
+      height: 165px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px;
+      font-size: 12px; color: #c4c0b8;
+    }
+    .ev { padding: 5px 8px; background: var(--surface-2); border-left: 2px solid var(--amber); border-radius: 3px; word-break: break-word; }
+
+    .caller-row { display: flex; gap: 6px; margin-bottom: 10px; }
+    .caller-row input {
+      flex: 1; min-width: 0; padding: 6px 8px; border-radius: 4px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 12px;
+    }
+    .btn {
+      padding: 6px 9px; border-radius: 4px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 12px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: #2a2a2a; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn.call { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn.hangup { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn.danger { color: #f29b9b; border-color: #522929; }
+
+    .call-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .tw-status { font-size: 11px; color: var(--muted); margin-bottom: 10px; min-height: 16px; word-break: break-word; }
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .key {
+      padding: 10px 0; border-radius: 4px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .key:hover { background: #2b2b2b; }
+
+    .db-tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tab-btn {
+      padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .tab-btn.active { border-color: var(--amber); color: var(--text); }
+    .table-wrap { overflow-x: auto; max-height: 250px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 600; background: var(--surface-2); position: sticky; top: 0; }
+    tr:hover td { background: #1e1e1e; }
+    .empty { color: var(--muted); font-size: 12px; padding: 8px 0; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <h1>WRONG NUMBER HEIST — DISPATCH CONSOLE</h1>
+      <p>Twilio ConversationRelay + Gemini Live Voice Bridge</p>
+    </div>
+    <div class="status-strip mono">
+      <span id="statusBadge" class="tag">STANDBY</span>
+      <span id="modeBadge" class="tag warn">CHECKING</span>
+      <span id="langBadge" class="tag">LANG: EN</span>
+    </div>
+  </div>
+
+  <div id="stealthBanner" class="stealth-bar">
+    STEALTH WINDOW ACTIVE — CARL IS PASSING OUTSIDE. STAY SILENT (~5s) UNTIL RICO GIVES THE ALL-CLEAR.
+  </div>
+
+  <div class="workspace">
+    <!-- Left Column: Heist State -->
+    <div>
+      <div class="panel">
+        <div class="panel-head"><h2>Heist Telemetry</h2></div>
+        <div class="acts">
+          <div id="act1" class="act-step">ACT 1<br>Air Vent</div>
+          <div id="act2" class="act-step">ACT 2<br>Vault</div>
+          <div id="act3" class="act-step">ACT 3<br>Choice</div>
+        </div>
+
+        <div class="meter">
+          <div class="meter-top"><span>Rico Panic</span><strong id="panicVal" class="mono">0%</strong></div>
+          <div class="track"><div id="panicBar" class="fill panic"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-top"><span>Guard Alert</span><strong id="alertVal" class="mono">0%</strong></div>
+          <div class="track"><div id="alertBar" class="fill alert"></div></div>
+        </div>
+        <div class="meter">
+          <div class="meter-top"><span>Partner Bond</span><strong id="bondVal" class="mono">0%</strong></div>
+          <div class="track"><div id="bondBar" class="fill bond"></div></div>
+        </div>
+
+        <div class="kv-grid">
+          <div class="kv"><div class="k">Partner</div><div id="partnerVal" class="v">—</div></div>
+          <div class="kv"><div class="k">Vault</div><div id="vaultVal" class="v mono">LOCKED</div></div>
+          <div class="kv"><div class="k">Call #</div><div id="callsVal" class="v mono">0</div></div>
+          <div class="kv"><div class="k">Interrupts</div><div id="intVal" class="v mono">0</div></div>
+        </div>
+
+        <div id="stickyBox" class="sticky"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Endings Unlocked</h2>
+          <span class="mono" style="font-size:12px;color:var(--muted);"><span id="endCount">0</span>/4</span>
+        </div>
+        <div class="endings">
+          <div id="end_ESCAPE_TOGETHER" class="end-item">1. Escape</div>
+          <div id="end_ULTIMATE_BETRAYAL" class="end-item">2. Betrayal</div>
+          <div id="end_CHAOS_MODE" class="end-item">3. Chaos Mode</div>
+          <div id="end_BUSTED_BY_CARL" class="end-item">4. Busted</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Column: Transcript & Event Log -->
+    <div>
+      <div class="panel">
+        <div class="panel-head"><h2>Live Transcript</h2></div>
+        <div id="transcriptFeed" class="transcript">
+          <div class="empty">Waiting for an active call...</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>Event & Security Log</h2></div>
+        <div id="eventsFeed" class="telemetry mono">
+          <div class="empty">No events recorded yet.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Docked Twilio Dialer & Keypad -->
+    <div>
+      <div class="panel">
+        <div class="panel-head"><h2>Twilio Live Comms</h2></div>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:5px;">Caller Identity</div>
+        <div class="caller-row">
+          <input id="callerIdInput" class="mono" type="text" value="heist_player" />
+          <button class="btn" onclick="newRandomCaller()" title="Generate a brand-new caller ID">+ New</button>
+        </div>
+
+        <div id="tw-status" class="tw-status mono">Ready to dial</div>
+
+        <div class="call-actions">
+          <button id="tw-call-btn" class="btn call" onclick="startLiveCall()">Call Rico</button>
+          <button id="tw-hangup-btn" class="btn hangup" onclick="hangUpLiveCall()" disabled>Hang Up</button>
+        </div>
+
+        <div class="keypad mono">
+          <button class="key" onclick="sendKey('1')">1</button>
+          <button class="key" onclick="sendKey('2')">2</button>
+          <button class="key" onclick="sendKey('3')">3</button>
+          <button class="key" onclick="sendKey('4')">4</button>
+          <button class="key" onclick="sendKey('5')">5</button>
+          <button class="key" onclick="sendKey('6')">6</button>
+          <button class="key" onclick="sendKey('7')">7</button>
+          <button class="key" onclick="sendKey('8')">8</button>
+          <button class="key" onclick="sendKey('9')">9</button>
+          <button class="key" onclick="sendKey('*')">*</button>
+          <button class="key" onclick="sendKey('0')">0</button>
+          <button class="key" onclick="sendKey('#')">#</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Full-Width Panel: Live SQLite Database Inspector -->
+  <div class="panel">
+    <div class="panel-head">
+      <div class="db-tabs">
+        <h2>SQLite Live Database (heist_memory.db)</h2>
+        <button id="tabCallers" class="tab-btn active" onclick="switchDbTab('callers')">callers (<span id="callersCount">0</span>)</button>
+        <button id="tabLogs" class="tab-btn" onclick="switchDbTab('call_logs')">call_logs (<span id="logsCount">0</span>)</button>
+      </div>
+      <button class="btn danger" onclick="wipeDatabase()">Reset DB</button>
+    </div>
+
+    <div id="callersTableWrap" class="table-wrap mono">
+      <table>
+        <thead>
+          <tr>
+            <th>caller_number</th>
+            <th>partner_name</th>
+            <th>language_mode</th>
+            <th>total_calls</th>
+            <th>act</th>
+            <th>vault</th>
+            <th>endings_unlocked</th>
+            <th>last_seen</th>
+          </tr>
+        </thead>
+        <tbody id="callersBody">
+          <tr><td colspan="8" class="empty">No callers saved yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="logsTableWrap" class="table-wrap mono" style="display:none;">
+      <table>
+        <thead>
+          <tr>
+            <th>call_sid</th>
+            <th>caller_number</th>
+            <th>partner_name</th>
+            <th>language_mode</th>
+            <th>act</th>
+            <th>status</th>
+            <th>ending</th>
+            <th>started_at</th>
+          </tr>
+        </thead>
+        <tbody id="logsBody">
+          <tr><td colspan="8" class="empty">No call logs yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@twilio/voice-sdk@2.19.1/dist/twilio.min.js"></script>
+  <script>
+    const esc = (s) => String(s ?? "")
+      .replaceAll("&", "&").replaceAll("<", "<").replaceAll(">", ">");
+
+    let twDevice = null;
+    let twCall = null;
+    let lastTranscriptKey = "";
+    let lastEventsKey = "";
+    let lastDbKey = "";
+
+    function switchDbTab(tab) {
+      document.getElementById("tabCallers").className = tab === "callers" ? "tab-btn active" : "tab-btn";
+      document.getElementById("tabLogs").className = tab === "call_logs" ? "tab-btn active" : "tab-btn";
+      document.getElementById("callersTableWrap").style.display = tab === "callers" ? "block" : "none";
+      document.getElementById("logsTableWrap").style.display = tab === "call_logs" ? "block" : "none";
+    }
+
+    function newRandomCaller() {
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      document.getElementById("callerIdInput").value = `caller_${rand}`;
+      setTwStatus(`New caller ID: caller_${rand}`, "#d9822b");
+    }
+
+    async function wipeDatabase() {
+      if (!confirm("Reset all saved callers and call logs in heist_memory.db?")) return;
+      await fetch("/api/db/reset", { method: "POST" });
+      lastTranscriptKey = "";
+      lastEventsKey = "";
+      lastDbKey = "";
+      document.getElementById("transcriptFeed").innerHTML = `<div class="empty">Waiting for an active call...</div>`;
+      document.getElementById("eventsFeed").innerHTML = `<div class="empty">No events recorded yet.</div>`;
+      pollDatabase();
+      pollState();
+    }
+
+    function setTwStatus(text, color = "#8c8982") {
+      const el = document.getElementById("tw-status");
+      el.textContent = text;
+      el.style.color = color;
+    }
+
+    function setCallButtons(inCall) {
+      document.getElementById("tw-call-btn").disabled = inCall;
+      document.getElementById("tw-hangup-btn").disabled = !inCall;
+    }
+
+    async function startLiveCall() {
+      if (!window.Twilio || !window.Twilio.Device) {
+        setTwStatus("Twilio SDK failed to load", "#d64545");
+        return;
+      }
+      try {
+        setCallButtons(true);
+        const identity = document.getElementById("callerIdInput").value.trim() || "heist_player";
+        setTwStatus(`Connecting as ${identity}...`, "#d9822b");
+
+        const res = await fetch(`/token?identity=${encodeURIComponent(identity)}`);
+        const data = await res.json();
+        if (!res.ok || !data.token) throw new Error(data.error || "Token fetch failed");
+
+        if (twDevice) twDevice.destroy();
+        twDevice = new Twilio.Device(data.token, { logLevel: 1 });
+        twDevice.on("error", (err) => {
+          setTwStatus("Error: " + err.message, "#d64545");
+          setCallButtons(false);
+        });
+
+        twCall = await twDevice.connect();
+        twCall.on("accept", () => setTwStatus(`LIVE (${data.identity}) — Speak now`, "#2d9d62"));
+        twCall.on("disconnect", () => {
+          twCall = null;
+          setTwStatus("Call ended", "#8c8982");
+          setCallButtons(false);
+          pollDatabase();
+        });
+        twCall.on("error", (err) => {
+          twCall = null;
+          setTwStatus("Call error: " + err.message, "#d64545");
+          setCallButtons(false);
+        });
+      } catch (err) {
+        setTwStatus("Failed: " + err.message, "#d64545");
+        setCallButtons(false);
+      }
+    }
+
+    function hangUpLiveCall() {
+      if (twCall) twCall.disconnect();
+      if (twDevice) twDevice.disconnectAll();
+    }
+
+    function sendKey(digit) {
+      if (!twCall) {
+        setTwStatus("Start a call before pressing keys", "#d9822b");
+        return;
+      }
+      twCall.sendDigits(digit);
+      setTwStatus("Sent DTMF digit: " + digit, "#4a8fd9");
+    }
+
+    async function pollState() {
+      try {
+        const res = await fetch("/api/state");
+        const data = await res.json();
+
+        const statusBadge = document.getElementById("statusBadge");
+        const modeBadge = document.getElementById("modeBadge");
+        const langBadge = document.getElementById("langBadge");
+
+        modeBadge.textContent = data.mock_mode ? "MOCK MODE" : "LIVE GEMINI";
+        modeBadge.className = data.mock_mode ? "tag warn" : "tag live";
+
+        if (!data.active) {
+          statusBadge.textContent = "STANDBY";
+          statusBadge.className = "tag";
+          return;
+        }
+
+        const st = data.state;
+        statusBadge.textContent = st.ending ? `ENDED: ${st.ending}` : `LIVE // ${st.status}`;
+        statusBadge.className = "tag live";
+
+        const isHi = st.language_mode === "hinglish";
+        langBadge.textContent = isHi ? "LANG: HINGLISH" : "LANG: ENGLISH";
+        langBadge.className = isHi ? "tag hi" : "tag";
+
+        document.getElementById("stealthBanner").className =
+          st.stealth_active ? "stealth-bar active" : "stealth-bar";
+
+        [1, 2, 3].forEach((n) => {
+          const el = document.getElementById(`act${n}`);
+          el.className = "act-step" + (st.act === n ? " current" : st.act > n ? " done" : "");
+        });
+
+        document.getElementById("panicVal").textContent = `${st.panic}%`;
+        document.getElementById("panicBar").style.width = `${st.panic}%`;
+        document.getElementById("alertVal").textContent = `${st.guard_alert}%`;
+        document.getElementById("alertBar").style.width = `${st.guard_alert}%`;
+        document.getElementById("bondVal").textContent = `${st.partner_bond}%`;
+        document.getElementById("bondBar").style.width = `${st.partner_bond}%`;
+
+        document.getElementById("partnerVal").textContent = st.partner_name || "Fake Gary";
+        const pinLen = (st.pin_buffer || "").length;
+        document.getElementById("vaultVal").textContent = st.vault_unlocked
+          ? "UNLOCKED"
+          : (pinLen > 0 ? `LOCKED (${"*".repeat(pinLen)}${"_".repeat(4 - pinLen)})` : "LOCKED");
+        document.getElementById("callsVal").textContent = `#${st.total_calls || 1}`;
+        document.getElementById("intVal").textContent = st.interruptions || 0;
+
+        const stickyBox = document.getElementById("stickyBox");
+        if (st.sms_log && st.sms_log.length > 0) {
+          stickyBox.textContent = st.sms_log[st.sms_log.length - 1].text;
+          stickyBox.className = "sticky show";
+        } else {
+          stickyBox.className = "sticky";
+        }
+
+        const unlocked = st.endings_unlocked || [];
+        document.getElementById("endCount").textContent = unlocked.length;
+        ["ESCAPE_TOGETHER", "ULTIMATE_BETRAYAL", "CHAOS_MODE", "BUSTED_BY_CARL"].forEach((id) => {
+          const chip = document.getElementById(`end_${id}`);
+          if (chip) chip.className = unlocked.includes(id) ? "end-item unlocked" : "end-item";
+        });
+
+        const transcript = st.transcript || [];
+        const tKey = `${st.call_sid}:${transcript.length}:${transcript.length ? transcript[transcript.length - 1].text : ""}`;
+        if (tKey !== lastTranscriptKey && transcript.length > 0) {
+          lastTranscriptKey = tKey;
+          const tFeed = document.getElementById("transcriptFeed");
+          tFeed.innerHTML = transcript.map((m) => {
+            const cls = m.speaker === "Rico" ? "rico" : "caller";
+            return `<div class="line ${cls}"><div class="meta mono">${esc(m.speaker)} · ${esc(m.time)}</div>${esc(m.text)}</div>`;
+          }).join("");
+          tFeed.scrollTop = tFeed.scrollHeight;
+        }
+
+        const events = st.events || [];
+        const eKey = `${st.call_sid}:${events.length}`;
+        if (eKey !== lastEventsKey && events.length > 0) {
+          lastEventsKey = eKey;
+          const eFeed = document.getElementById("eventsFeed");
+          eFeed.innerHTML = events.slice().reverse().map((ev) =>
+            `<div class="ev">${esc(ev)}</div>`
+          ).join("");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function pollDatabase() {
+      try {
+        const res = await fetch("/api/db");
+        const db = await res.json();
+        const dbKey = JSON.stringify(db);
+        if (dbKey === lastDbKey) return;
+        lastDbKey = dbKey;
+
+        const callers = db.callers || [];
+        const logs = db.call_logs || [];
+        document.getElementById("callersCount").textContent = callers.length;
+        document.getElementById("logsCount").textContent = logs.length;
+
+        const cBody = document.getElementById("callersBody");
+        if (callers.length === 0) {
+          cBody.innerHTML = `<tr><td colspan="8" class="empty">No callers saved yet.</td></tr>`;
+        } else {
+          cBody.innerHTML = callers.map((c) => `
+            <tr>
+              <td>${esc(c.caller_number)}</td>
+              <td>${esc(c.partner_name)}</td>
+              <td>${esc(c.language_mode)}</td>
+              <td>#${esc(c.total_calls)}</td>
+              <td>Act ${esc(c.act)}</td>
+              <td>${c.vault_unlocked ? "OPEN" : "LOCKED"}</td>
+              <td>${esc((c.endings_list || []).join(", ") || "—")}</td>
+              <td>${esc((c.last_seen || "").replace("T", " "))}</td>
+            </tr>
+          `).join("");
+        }
+
+        const lBody = document.getElementById("logsBody");
+        if (logs.length === 0) {
+          lBody.innerHTML = `<tr><td colspan="8" class="empty">No call logs yet.</td></tr>`;
+        } else {
+          lBody.innerHTML = logs.map((l) => `
+            <tr>
+              <td>${esc(l.call_sid)}</td>
+              <td>${esc(l.caller_number)}</td>
+              <td>${esc(l.partner_name)}</td>
+              <td>${esc(l.language_mode)}</td>
+              <td>Act ${esc(l.act)}</td>
+              <td>${esc(l.status)}</td>
+              <td>${esc(l.ending || "—")}</td>
+              <td>${esc((l.started_at || "").replace("T", " "))}</td>
+            </tr>
+          `).join("");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    pollState();
+    pollDatabase();
+    setInterval(pollState, 700);
+    setInterval(pollDatabase, 2000);
+  </script>
+</body>
+</html>
