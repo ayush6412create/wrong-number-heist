@@ -357,11 +357,40 @@
       document.getElementById("logsTableWrap").style.display = tab === "call_logs" ? "block" : "none";
     }
 
-    function newRandomCaller() {
+    const CALLER_STORAGE_KEY = "wrong_number_heist_caller_id";
+
+    function generateCallerId() {
       const rand = Math.floor(1000 + Math.random() * 9000);
-      document.getElementById("callerIdInput").value = `caller_${rand}`;
-      setTwStatus(`New caller ID: caller_${rand}`, "#d9822b");
+      return `caller_${rand}`;
     }
+
+    function saveCallerId(id) {
+      try { localStorage.setItem(CALLER_STORAGE_KEY, id); } catch (_) {}
+    }
+
+    function initCallerId() {
+      const input = document.getElementById("callerIdInput");
+      let saved = "";
+      try { saved = localStorage.getItem(CALLER_STORAGE_KEY) || ""; } catch (_) {}
+      if (!saved) {
+        saved = generateCallerId();
+        saveCallerId(saved);
+      }
+      input.value = saved;
+      input.addEventListener("input", () => {
+        const val = input.value.trim();
+        if (val) saveCallerId(val);
+      });
+    }
+
+    function newRandomCaller() {
+      const nextId = generateCallerId();
+      document.getElementById("callerIdInput").value = nextId;
+      saveCallerId(nextId);
+      setTwStatus(`New caller ID: ${nextId}`, "#d9822b");
+    }
+
+    initCallerId();
 
     async function wipeDatabase() {
       if (!confirm("Reset all saved callers and call logs in heist_memory.db?")) return;
