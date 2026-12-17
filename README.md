@@ -20,9 +20,9 @@ Both options below are live 24/7 in the cloud and run the exact same Twilio + Ge
 2. **Call From Any Real Phone:**
    Dial **`+1 (762) 341-3467`** from any phone. You can watch your phone call appear live on the [Dispatch Console](https://wrong-number-heist.onrender.com/dashboard) at the same time.
 
-### 60-Second Evaluator Playbook (How to See Every Feature Fast)
+### How to See Every Feature Fast
 1. **Act 1 — Meet Rico & Stealth Silence Test:** Tell Rico your name. As soon as he tells you to stay quiet because Carl the Night Guard is walking past, **stay silent for ~5–8 seconds**. The server automatically detects your silence, drops the vault sticky-note clue on the dashboard, and makes Rico whisper the all-clear. *(Or talk while Carl is there to test live barge-in and watch Guard Alert spike!)*
-2. **Bilingual Switching (Optional):** Speak a sentence in **Hindi or Hinglish** at any point—Rico automatically switches into Hinglish and saves your language preference for future calls.
+2. **Bilingual Switching (Optional):** Speak a sentence in **Hindi or Hinglish** at any point—Rico automatically switches into Hinglish and saves your language preference for future calls with same caller id.
 3. **Act 2 — Keypad Vault Puzzle:** Try a wrong 4-digit PIN (like `1-2-3-4`) to trigger a comedy security trap, then punch **`4-8-2-9`** to crack the vault and hear the absurd twist.
 4. **Act 3 — Pick Your Ending:** Press **`1`** (*Escape Together*), **`2`** (*Ultimate Betrayal*), or **`3`** (*Yacht Party Chaos Mode*)—or say your choice out loud. Rico performs the finale, saves your ending permanently to SQLite, and hangs up cleanly.
 
