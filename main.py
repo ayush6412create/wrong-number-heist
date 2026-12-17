@@ -52,9 +52,13 @@ RICO_VOICE = os.getenv("RICO_VOICE", "c6SfcYrb2t09NHXiT80T-v4-0.35_0.8")
 
 TTS_SANITIZE_RE = re.compile(r"[*_`#~]+|[\U00010000-\U0010ffff]")
 
+
 STEALTH_CUE_RE = re.compile(
-    r"(don't make a (single )?sound|don't breathe|stay (quiet|silent)|shh|chup|आवाज़ मत|"
-    r"carl('s| is) (coming|walking|right outside|just stepped)|kettle chips|vinegar chips)",
+    r"(make a (single )?sound|don't breathe|hold your breath|"
+    r"(stay|be|keep) (totally |completely )?(quiet|silent|still)|"
+    r"not a (peep|word|whisper)|\bshh+\b|\bchup\b|आवाज़ मत|"
+    r"carl.{0,25}(coming|walking|patrol|right outside|right below|right under|just stepped|approaching|footsteps|loafers)|"
+    r"(kettle|vinegar|potato) chips?|chip patrol)",
     re.IGNORECASE,
 )
 
